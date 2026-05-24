@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>เกมโยนถั่วพิสตาชิโอ</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #f6f1da 0%, #d9c58f 45%, #8f7337 100%);
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #2d2414;
+      overflow: hidden;
+    }
+    .wrap {
+      width: min(430px, 100vw);
+      height: min(760px, 100vh);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .panel {
+      background: rgba(255,255,255,.86);
+      border: 2px solid rgba(79, 59, 22, .28);
+      border-radius: 22px;
+      box-shadow: 0 16px 36px rgba(45, 36, 20, .22);
+      overflow: hidden;
+    }
+    .top {
+      padding: 12px 14px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      line-height: 1.1;
+      color: #3b2f18;
+    }
+    .sub { margin-top: 4px; font-size: 13px; opacity: .8; }
+    .badge {
+      background: #2f5d34;
+      color: white;
+      padding: 8px 11px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+    canvas {
+      width: 100%;
+      flex: 1;
+      min-height: 480px;
+      background: linear-gradient(#fff8dd 0%, #ead49d 65%, #b58d45 100%);
+      border-radius: 24px;
+      box-shadow: inset 0 0 0 2px rgba(79, 59, 22, .28), 0 18px 40px rgba(45, 36, 20, .24);
+      touch-action: none;
+    }
+    .controls {
+      padding: 10px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    button {
+      border: 0;
+      border-radius: 16px;
+      padding: 12px 10px;
+      font-size: 16px;
+      font-weight: 800;
+      color: white;
+      background: #2f5d34;
+      box-shadow: 0 8px 18px rgba(45, 36, 20, .25);
+      cursor: pointer;
+    }
+    button.secondary { background: #7b5726; }
+    .hint {
+      text-align: center;
+      font-size: 13px;
+      opacity: .85;
+      padding: 0 6px 4px;
+    }
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(45, 36, 20, .45);
+      z-index: 10;
+    }
+    .modal {
+      width: min(390px, 94vw);
+      background: #fff9e7;
+      border-radius: 26px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0,0,0,.35);
+      border: 2px solid rgba(79, 59, 22, .25);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 27px; }
+    .modal p { margin: 8px 0; line-height: 1.45; }
+    .bigscore { font-size: 44px; font-weight: 900; color: #2f5d34; margin: 6px 0; }
+    .reward-text {
+      font-size: 16px;
+      font-weight: 700;
+      color: #2f5d34;
+      margin: 12px 0;
+      padding: 12px;
+      background: rgba(47, 93, 52, .1);
+      border-radius: 12px;
+    }
+    .hidden { display: none; }
+    .alreadyPlayed {
+      text-align: center;
+      color: #c44;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <div class="top">
+        <div>
+          <h1>โยนถั่วชิงรางวัล</h1>
+          <div class="sub">ลากถั่วแล้วปล่อย ให้ลงกล่องให้ได้มากที่สุด</div>
+        </div>
+        <div class="badge" id="timeBadge">60 วิ</div>
+      </div>
+    </div><canvas id="game"></canvas>
+
+    <div class="panel">
+      <div class="controls">
+        <button id="startBtn">เริ่มเล่น</button>
+        <button class="secondary" id="resetBtn">เริ่มใหม่</button>
+      </div>
+      <div class="hint">วิธีเล่น: กดค้างที่ถั่วด้านล่าง → ลากถอยหลังเพื่อเล็ง → ปล่อยเพื่อโยน</div>
+    </div>
+  </div>
+
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h2>เกมโยนถั่ว</h2>
+      <p>เก็บคะแนนให้ถึงเรตรางวัล</p>
+      <p><b>1-50 คะแนน:</b> เสียใจด้วยนะ<br><b>51-79 คะแนน:</b> ส่วนลด 10 บาท<br><b>80-100 คะแนน:</b> Set พร้อมทาน 1 ชุด</p>
+      <button id="playNow">เริ่มเล่น</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('game');
+    const ctx = canvas.getContext('2d');
+    const timeBadge = document.getElementById('timeBadge');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const playNow = document.getElementById('playNow');
+
+    let W = 390, H = 520, dpr = 1;
+    let score = 0, timeLeft = 60, running = false, ended = false;
+    let beans = [];
+    let particles = [];
+    let current = null;
+    let dragging = false;
+    let dragStart = null;
+    let dragNow = null;
+    let timer = null;
+    let bucket = { x: 0, y: 0, w: 118, h: 68, dir: 1, speed: 1.55 };
+
+    // ฟังก์ชันตรวจสอบ localStorage
+    function checkIfAlreadyPlayed() {
+      const today = new Date().toISOString().split('T')[0];
+      const lastPlayDate = localStorage.getItem('lastPlayDate');
+      return lastPlayDate === today;
+    }
+
+    function setPlayedToday() {
+      const today = new Date().toISOString().split('T')[0];
+      localStorage.setItem('lastPlayDate', today);
+    }
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      W = Math.floor(rect.width);
+      H = Math.floor(rect.height);
+      canvas.width = Math.floor(W * dpr);
+      canvas.height = Math.floor(H * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bucket.x = W / 2 - bucket.w / 2;
+      bucket.y = 108;
+      if (!current) spawnBean();
+    }
+
+    function spawnBean() {
+      current = {
+        x: W / 2,
+        y: H - 74,
+        vx: 0,
+        vy: 0,
+        r: 17,
+        flying: false,
+        scored: false,
+        rot: Math.random() * 6,
+      };
+    }
+
+    function startGame() {
+      // ตรวจสอบว่าเล่นมาแล้วในวันนี้หรือไม่
+      if (checkIfAlreadyPlayed()) {
+        showAlreadyPlayedMessage();
+        return;
+      }
+
+      score = 0;
+      timeLeft = 60;
+      beans = [];
+      particles = [];
+      running = true;
+      ended = false;
+      overlay.classList.add('hidden');
+      clearInterval(timer);
+      timer = setInterval(() => {
+        if (!running) return;
+        timeLeft--;
+        if (timeLeft <= 0) endGame();
+      }, 1000);
+      spawnBean();
+    }
+
+    function showAlreadyPlayedMessage() {
+      overlay.classList.remove('hidden');
+      overlay.querySelector('.modal').innerHTML = `
+        <h2>เล่นแล้วในวันนี้</h2>
+        <p class="alreadyPlayed">คุณได้เล่นเกมแล้วในวันนี้</p>
+        <p>กรุณากลับมาเล่นใหม่พรุ่งนี้ค่ะ</p>
+        <button id="closeBtn">ปิด</button>`;
+      document.getElementById('closeBtn').onclick = () => {
+        overlay.classList.add('hidden');
+      };
+    }
+
+    function resetGame() {
+      clearInterval(timer);
+      score = 0;
+      timeLeft = 60;
+      running = false;
+      ended = false;
+      beans = [];
+      particles = [];
+      spawnBean();
+      overlay.classList.remove('hidden');
+      overlay.querySelector('.modal').innerHTML = `
+        <h2>เกมโยนถั่ว</h2>
+        <p>เก็บคะแนนให้ถึงเรตรางวัล</p>
+        <p><b>1-50 คะแนน:</b> เสียใจด้วยนะ<br><b>51-79 คะแนน:</b> ส่วนลด 10 บาท<br><b>80-100 คะแนน:</b> Set พร้อมทาน 1 ชุด</p>
+        <button id="playNow2">เริ่มเล่น</button>`;
+      document.getElementById('playNow2').onclick = startGame;
+    }
+
+    function endGame() {
+      running = false;
+      ended = true;
+      clearInterval(timer);
+      setPlayedToday();
+
+      let reward = '';
+      let rewardTitle = '';
+
+      if (score >= 80) {
+        rewardTitle = 'ยินดีด้วย! 🎉';
+        reward = 'ได้รับ Set พร้อมทาน 1 ชุด';
+      } else if (score >= 51) {
+        rewardTitle = 'ดีนะ! 😊';
+        reward = 'ได้รับส่วนลด 10 บาท';
+      } else {
+        rewardTitle = 'เสียใจด้วยนะ 😢';
+        reward = 'รอเล่นใหม่พรุ่งนี้';
+      }
+
+      overlay.classList.remove('hidden');
+      overlay.querySelector('.modal').innerHTML = `
+        <h2>${rewardTitle}</h2>
+        <div class="bigscore">${score} คะแนน</div>
+        <div class="reward-text">${reward}</div>
+        <p style="font-size: 12px; opacity: 0.7;">* ค่าจัดส่งลูกค้าจะเป็นคนออก</p>
+        <button id="againBtn">เล่นใหม่พรุ่งนี้</button>`;
+      document.getElementById('againBtn').onclick = resetGame;
+    }
+
+    function getPos(e) {
+      const rect = canvas.getBoundingClientRect();
+      const t = e.touches ? e.touches[0] : e;
+      return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    }
+
+    function pointerDown(e) {
+      if (!running || !current || current.flying) return;
+      const p = getPos(e);
+      const dx = p.x - current.x, dy = p.y - current.y;
+      if (Math.hypot(dx, dy) <= 42) {
+        dragging = true;
+        dragStart = { x: current.x, y: current.y };
+        dragNow = p;
+      }
+    }
+
+    function pointerMove(e) {
+      if (!dragging) return;
+      e.preventDefault();
+      dragNow = getPos(e);
+    }
+
+    function pointerUp() {
+      if (!dragging || !current) return;
+      dragging = false;
+      const dx = dragStart.x - dragNow.x;
+      const dy = dragStart.y - dragNow.y;
+      current.vx = dx * 0.13;
+      current.vy = dy * 0.13;
+      current.flying = true;
+    }
+
+    function addPop(x, y) {
+      for (let i = 0; i < 16; i++) {
+        particles.push({
+          x, y,
+          vx: (Math.random() - .5) * 5,
+          vy: (Math.random() - .7) * 5,
+          life: 28,
+          r: 2 + Math.random() * 3,
+        });
+      }
+    }
+
+    function update() {
+      bucket.x += bucket.dir * bucket.speed;
+      if (bucket.x < 18 || bucket.x + bucket.w > W - 18) bucket.dir *= -1;
+
+      if (current && current.flying) {
+        current.x += current.vx;
+        current.y += current.vy;
+        current.vy += 0.31;
+        current.rot += current.vx * 0.025;
+
+        const inBucketX = current.x > bucket.x + 12 && current.x < bucket.x + bucket.w - 12;
+        const inBucketY = current.y > bucket.y + 8 && current.y < bucket.y + bucket.h - 8;
+        if (!current.scored && inBucketX && inBucketY && current.vy > 0) {
+          current.scored = true;
+          // เพิ่มคะแนนไม่เกิน 100
+          if (score < 100) {
+            score += 10;
+            if (score > 100) score = 100;
+          }
+          addPop(current.x, current.y);
+          setTimeout(() => { if (running) spawnBean(); }, 260);
+        }
+        if (current.y > H + 60 || current.x < -80 || current.x > W + 80) {
+          if (!current.scored) spawnBean();
+        }
+      }
+
+      particles.forEach(p => { p.x += p.vx; p.y += p.vy; p.vy += .08; p.life--; });
+      particles = particles.filter(p => p.life > 0);
+      timeBadge.textContent = `${timeLeft} วิ`;
+    }
+
+    function drawBean(b) {
+      ctx.save();
+      ctx.translate(b.x, b.y);
+      ctx.rotate(b.rot || -.4);
+      ctx.fillStyle = '#b78938';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, b.r * 1.05, b.r * .72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#e5d28d';
+      ctx.beginPath();
+      ctx.ellipse(-2, -1, b.r * .72, b.r * .45, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(75,54,20,.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-b.r * .65, 0);
+      ctx.quadraticCurveTo(0, -b.r * .25, b.r * .65, 0);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawBucket() {
+      ctx.save();
+      ctx.translate(bucket.x, bucket.y);
+      ctx.fillStyle = '#2f5d34';
+      ctx.strokeStyle = '#1c3d22';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.roundRect(0, 8, bucket.w, bucket.h, 16);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#17351d';
+      ctx.beginPath();
+      ctx.ellipse(bucket.w / 2, 12, bucket.w / 2 - 8, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff4c8';
+      ctx.font = 'bold 15px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('+10', bucket.w / 2, 54);
+      ctx.restore();
+    }
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      ctx.fillStyle = 'rgba(255,255,255,.35)';
+      for (let i = 0; i < 24; i++) {
+        const x = (i * 53 + performance.now() * .015) % W;
+        const y = 32 + (i * 89) % (H - 120);
+        ctx.beginPath();
+        ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      drawBucket();
+
+      ctx.fillStyle = 'rgba(45,36,20,.1)';
+      ctx.beginPath();
+      ctx.ellipse(W / 2, H - 48, 95, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      if (current) drawBean(current);
+
+      if (dragging && dragStart && dragNow) {
+        ctx.strokeStyle = 'rgba(47,93,52,.7)';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 7]);
+        ctx.beginPath();
+        ctx.moveTo(current.x, current.y);
+        ctx.lineTo(dragNow.x, dragNow.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const power = Math.min(100, Math.hypot(dragStart.x - dragNow.x, dragStart.y - dragNow.y));
+        ctx.fillStyle = '#2f5d34';
+        ctx.fillRect(24, H - 26, power * 1.5, 8);
+        ctx.strokeStyle = 'rgba(45,36,20,.35)';
+        ctx.strokeRect(24, H - 26, 150, 8);
+      }
+
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / 28);
+        ctx.fillStyle = '#fff4b8';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      });
+
+      ctx.fillStyle = 'rgba(255,255,255,.88)';
+      ctx.beginPath();
+      ctx.roundRect(14, 14, 136, 44, 16);
+      ctx.fill();
+      ctx.fillStyle = '#2d2414';
+      ctx.font = 'bold 20px system-ui';
+      ctx.fillText(`คะแนน ${score}`, 32, 43);
+
+      if (!running) {
+        ctx.fillStyle = 'rgba(45,36,20,.15)';
+        ctx.fillRect(0,0,W,H);
+      }
+    }
+
+    function loop() {
+      if (running) update();
+      draw();
+      requestAnimationFrame(loop);
+    }
+
+    if (!CanvasRenderingContext2D.prototype.roundRect) {
+      CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+        this.beginPath();
+        this.moveTo(x + r, y);
+        this.arcTo(x + w, y, x + w, y + h, r);
+        this.arcTo(x + w, y + h, x, y + h, r);
+        this.arcTo(x, y + h, x, y, r);
+        this.arcTo(x, y, x + w, y, r);
+        this.closePath();
+      };
+    }
+
+    window.addEventListener('resize', resize);
+    canvas.addEventListener('mousedown', pointerDown);
+    canvas.addEventListener('mousemove', pointerMove);
+    window.addEventListener('mouseup', pointerUp);
+    canvas.addEventListener('touchstart', pointerDown, { passive: false });
+    canvas.addEventListener('touchmove', pointerMove, { passive: false });
+    window.addEventListener('touchend', pointerUp);
+    startBtn.onclick = startGame;
+    resetBtn.onclick = resetGame;
+    playNow.onclick = startGame;
+
+    resize();
+    loop();
+  </script>
+</body>
+</html>
